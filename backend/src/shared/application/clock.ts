@@ -1,0 +1,12 @@
+/**
+ * Porta de relógio: permite congelar o tempo em testes sem mockar Date global.
+ */
+export abstract class Clock {
+  abstract now(): Date;
+}
+
+export class SystemClock extends Clock {
+  now(): Date {
+    return new Date();
+  }
+}

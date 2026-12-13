@@ -1,0 +1,102 @@
+@use '@angular/material' as mat;
+
+/*
+ * Identidade visual "despacho de campo": asfalto + âmbar de sinalização viária.
+ * Tokens em CSS custom properties para usar tanto no Material quanto nos componentes.
+ */
+:root {
+  --fo-asphalt: #1f2a33; // menu lateral, faixa do painel
+  --fo-paper: #f4f6f5; // fundo frio, neutro
+  --fo-ink: #22303a; // texto principal
+  --fo-muted: #5d6b75; // texto secundário (contraste AA sobre o fundo)
+  --fo-line: #d9e0e3; // bordas e divisórias
+  --fo-amber: #f2a900; // acento único: ativo / em deslocamento
+  --fo-teal: #0e7c7b; // primária: ações e clientes no mapa
+  --fo-red: #c8372d; // urgente / atrasado / destrutivo
+  --fo-font: 'Barlow', system-ui, sans-serif;
+  --fo-condensed: 'Barlow Condensed', 'Barlow', sans-serif;
+}
+
+html {
+  height: 100%;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$cyan-palette,
+        tertiary: mat.$orange-palette,
+      ),
+      typography: (
+        plain-family: 'Barlow',
+        brand-family: 'Barlow Condensed',
+      ),
+      density: -1,
+    )
+  );
+  // Botões e cantos mais "industriais" que o padrão arredondado do M3.
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--fo-teal),
+      filled-container-shape: 4px,
+      outlined-container-shape: 4px,
+      text-container-shape: 4px,
+    )
+  );
+  @include mat.dialog-overrides((container-shape: 6px));
+}
+
+body {
+  color-scheme: light;
+  background: var(--fo-paper);
+  color: var(--fo-ink);
+  font: 400 15px/1.5 var(--fo-font);
+  margin: 0;
+  height: 100%;
+}
+
+h1, h2 { font-family: var(--fo-condensed); font-weight: 600; line-height: 1.1; margin: 0; }
+h1 { font-size: 34px; }
+h2 { font-size: 21px; margin-bottom: 12px; }
+a { color: var(--fo-teal); }
+:focus-visible { outline: 2px solid var(--fo-amber); outline-offset: 2px; }
+
+.page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.page-head .sub { margin: 4px 0 0; color: var(--fo-muted); }
+
+/* Tabelas simples (mais leves que mat-table para listas sem ordenação). */
+.table-scroll { overflow-x: auto; background: #fff; border: 1px solid var(--fo-line); }
+table.plain { width: 100%; border-collapse: collapse; }
+table.plain th { text-align: left; font-weight: 600; font-size: 13px; color: var(--fo-muted); padding: 10px 14px; border-bottom: 2px solid var(--fo-line); white-space: nowrap; }
+table.plain td { padding: 10px 14px; border-bottom: 1px solid var(--fo-line); vertical-align: top; }
+table.plain td small { color: var(--fo-muted); }
+table.plain .num { text-align: right; font-variant-numeric: tabular-nums; }
+table.plain.rows tbody tr { cursor: pointer; }
+table.plain.rows tbody tr:hover { background: #f8faf9; }
+table.plain .empty { color: var(--fo-muted); text-align: center; padding: 28px; cursor: default; }
+
+/* Status: cada etapa com a sua cor, todas com texto legível. */
+.badge { display: inline-block; padding: 2px 8px; font-size: 13px; font-weight: 600; border-radius: 3px; white-space: nowrap; background: #e7ecee; color: var(--fo-ink); }
+.badge[data-status='SCHEDULED'] { background: #dff1f0; color: #0b5e5d; }
+.badge[data-status='EN_ROUTE'] { background: #fff1c7; color: #7a5400; }
+.badge[data-status='IN_PROGRESS'] { background: var(--fo-asphalt); color: #fff; }
+.badge[data-status='COMPLETED'] { background: #e3f1e5; color: #22622e; }
+.badge[data-status='CANCELLED'] { background: transparent; color: var(--fo-muted); text-decoration: line-through; }
+
+.priority { font-size: 13px; color: var(--fo-muted); white-space: nowrap; }
+.priority[data-priority='HIGH'] { color: #9a4a00; font-weight: 600; }
+.priority[data-priority='URGENT'] { color: var(--fo-red); font-weight: 700; }
+.priority[data-priority='URGENT']::before { content: '▲ '; }
+
+/* Formulários em diálogo: grade de 2 (ou 3) colunas que vira 1 no celular. */
+.form-grid { display: grid !important; grid-template-columns: 1fr 1fr; gap: 0 12px; padding-top: 8px !important; }
+.form-grid.three { grid-template-columns: repeat(3, 1fr); }
+.form-grid .span { grid-column: 1 / -1; }
+.form-grid .span2 { grid-column: span 2; }
+.form-grid .span3 { grid-column: 1 / -1; }
+@media (max-width: 640px) {
+  .form-grid, .form-grid.three { grid-template-columns: 1fr; }
+  .form-grid .span2 { grid-column: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
