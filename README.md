@@ -2,7 +2,7 @@
 
 Projeto de teste técnico inspirado no Field Control. O gestor cadastra clientes e colaboradores, cria ordens de serviço (OS) e acompanha tudo num painel com mapa. O técnico vê a própria agenda no celular e registra deslocamento, check-in com GPS e conclusão.
 
-**Stack:** NestJS 11 + TypeORM + PostgreSQL no backend; Angular 21 + Angular Material + Leaflet no frontend. São as versões mais adotadas que estão em suporte de segurança.
+**Stack:** NestJS 11 + GraphQL (Apollo) + TypeORM + PostgreSQL no backend; Angular 21 + Angular Material + Leaflet no frontend. São as versões mais adotadas que estão em suporte de segurança.
 
 ## Como rodar
 
@@ -21,7 +21,7 @@ cd frontend; npm.cmd install; npm.cmd start
 ```
 
 - `db:dev` sobe um PostgreSQL embutido (não precisa instalar Postgres nem Docker).
-- A API sobe em http://localhost:3000/api, cria as tabelas sozinha e, na primeira vez, popula dados de exemplo. A documentação da API (Swagger) fica em http://localhost:3000/api/docs.
+- A API GraphQL sobe em http://localhost:3000/api/graphql, cria as tabelas sozinha e, na primeira vez, popula dados de exemplo (clientes e técnicos em São José do Rio Preto). Abrindo esse endereço no navegador aparece o GraphiQL, onde dá para explorar o schema e testar as operações. O schema gerado fica salvo em `backend/schema.gql`.
 - O sistema abre em http://localhost:4200.
 
 `npm.cmd` em vez de `npm` porque o PowerShell desta máquina bloqueia scripts `.ps1`.
@@ -51,7 +51,7 @@ backend/src/modules/<área>/
   domain/          regras de negócio puras (entidades e validações), sem NestJS nem banco
   application/     casos de uso: carregam a entidade, aplicam a regra e salvam
   infrastructure/  acesso ao banco (TypeORM)
-  presentation/    controllers HTTP e validação de entrada
+  presentation/    resolvers GraphQL (queries e mutations) e validação de entrada
 ```
 
 | Módulo | Responsabilidade |
@@ -63,9 +63,10 @@ backend/src/modules/<área>/
 
 Principais escolhas:
 
-- **A regra da OS mora na entidade** (`service-order.entity.ts`). As transições permitidas ficam numa tabela só (`service-order-status.ts`). Qualquer tentativa fora do fluxo vira erro 422 com mensagem em português.
-- **Toda rota exige login por padrão**; as poucas públicas são marcadas explicitamente. O técnico só enxerga e mexe nas próprias OS; só gestor/admin cancela ou reagenda.
+- **A regra da OS mora na entidade** (`service-order.entity.ts`). As transições permitidas ficam numa tabela só (`service-order-status.ts`). Qualquer tentativa fora do fluxo vira um erro GraphQL com mensagem em português e `extensions: { code, status }` (status 422, no padrão HTTP).
+- **Toda operação exige login por padrão**; as públicas (`login` e `health`) são marcadas explicitamente. O técnico só enxerga e mexe nas próprias OS; só gestor/admin cancela ou reagenda.
 - **Listagens e painel** usam consultas SQL com JOIN (`typeorm-service-order.read-model.ts`), em vez de montar entidade por entidade.
+- **GraphQL code-first:** os tipos do schema são classes TypeScript com decorators, ao lado dos resolvers. Os casos de uso e o domínio não mudaram ao trocar REST por GraphQL; só a camada `presentation`. No frontend, um cliente mínimo (`GraphqlClient`, um POST com query e variáveis) substitui o Apollo Client, que não faria falta aqui.
 - **Migrations** criam o banco; ele nunca é alterado "automaticamente" a partir do código.
 
 O frontend usa componentes standalone e signals (padrão do Angular 21), com uma tela por arquivo em `frontend/src/app/features/`.
@@ -80,7 +81,7 @@ cd backend; npm.cmd test
 cd frontend; npx ng test --watch=false
 ```
 
-Os testes cobrem as regras do domínio: fluxo da OS, validações, distância do check-in, CPF/CNPJ e a permissão do técnico.
+Os testes cobrem as regras do domínio: fluxo da OS, validações, distância do check-in, CPF/CNPJ e a permissão do técnico. No frontend, também a montagem dos marcadores do mapa.
 
 ## Fora do escopo (próximos passos naturais)
 

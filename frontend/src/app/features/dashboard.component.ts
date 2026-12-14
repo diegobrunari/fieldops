@@ -16,9 +16,10 @@ import { forkJoin } from 'rxjs';
 import { CollaboratorsApi, ServiceOrdersApi } from '../core/api.services';
 import { Collaborator, Dashboard } from '../core/models';
 import { PriorityFlag, STATUS_FLOW, STATUS_LABEL, StatusBadge } from '../shared/ui';
+import { buildMarkers } from './map-markers';
 
-/** Centro padrão do mapa (São Paulo) quando ainda não há pontos. */
-const DEFAULT_CENTER: L.LatLngTuple = [-23.5614, -46.6559];
+/** Centro padrão do mapa (São José do Rio Preto) quando ainda não há pontos. */
+const DEFAULT_CENTER: L.LatLngTuple = [-20.8113, -49.3758];
 
 @Component({
   selector: 'app-dashboard',
@@ -81,7 +82,8 @@ const DEFAULT_CENTER: L.LatLngTuple = [-23.5614, -46.6559];
           ></div>
           <p class="legend">
             <span class="dot amber"></span>Colaborador (última posição)
-            <span class="dot teal"></span>Cliente com visita em aberto
+            <span class="dot teal"></span>Visita agendada
+            <span class="dot coral"></span>Visita iniciada
           </p>
         </section>
 
@@ -237,6 +239,9 @@ const DEFAULT_CENTER: L.LatLngTuple = [-23.5614, -46.6559];
     .dot.teal {
       background: var(--fo-teal);
     }
+    .dot.coral {
+      background: #d9480f;
+    }
     .gap {
       margin-top: 28px;
     }
@@ -323,37 +328,17 @@ export class DashboardComponent implements OnDestroy {
     }
     this.layer.clearLayers();
     const points: L.LatLngTuple[] = [];
-
-    for (const o of d.upcoming) {
-      if (o.customer.latitude == null || o.customer.longitude == null) continue;
-      const p: L.LatLngTuple = [o.customer.latitude, o.customer.longitude];
+    for (const m of buildMarkers(d.upcoming, this.locations)) {
+      const p: L.LatLngTuple = [m.latitude, m.longitude];
       points.push(p);
       L.circleMarker(p, {
-        radius: 7,
-        color: '#0E7C7B',
-        fillColor: '#0E7C7B',
-        fillOpacity: 0.85,
-        weight: 2,
+        radius: m.radius,
+        color: m.kind === 'collaborator' ? '#1F2A33' : m.color,
+        fillColor: m.color,
+        fillOpacity: m.kind === 'collaborator' ? 1 : 0.9,
+        weight: m.kind === 'collaborator' ? 3 : 2,
       })
-        .bindPopup(
-          `<strong>${escapeHtml(o.code)}</strong><br>${escapeHtml(o.title)}<br>${escapeHtml(o.customer.name)}`,
-        )
-        .addTo(this.layer);
-    }
-    for (const c of this.locations) {
-      if (!c.lastLocation) continue;
-      const p: L.LatLngTuple = [c.lastLocation.latitude, c.lastLocation.longitude];
-      points.push(p);
-      L.circleMarker(p, {
-        radius: 9,
-        color: '#1F2A33',
-        fillColor: '#F2A900',
-        fillOpacity: 1,
-        weight: 3,
-      })
-        .bindPopup(
-          `<strong>${escapeHtml(c.name)}</strong><br>${escapeHtml(c.jobTitle)}<br>Visto em ${new Date(c.lastLocation.at).toLocaleString('pt-BR')}`,
-        )
+        .bindPopup(m.popup)
         .addTo(this.layer);
     }
     if (points.length) this.map.fitBounds(L.latLngBounds(points).pad(0.2), { maxZoom: 15 });
@@ -362,12 +347,4 @@ export class DashboardComponent implements OnDestroy {
   ngOnDestroy() {
     this.map?.remove();
   }
-}
-
-/** Popups do Leaflet aceitam HTML: escapamos dados vindos da API (evita XSS). */
-function escapeHtml(s: string): string {
-  return s.replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
-  );
 }

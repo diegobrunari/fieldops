@@ -80,12 +80,12 @@ export class SeedService implements OnApplicationBootstrap {
     ) =>
       this.createCustomer.execute({
         name,
-        phone: '(11) 3333-1000',
+        phone: '(17) 3333-1000',
         address: {
           street,
           number: '100',
           district,
-          city: 'São Paulo',
+          city: 'São José do Rio Preto',
           state: 'SP',
           zipCode,
           latitude,
@@ -94,35 +94,35 @@ export class SeedService implements OnApplicationBootstrap {
       });
     const padaria = await customer(
       'Padaria Pão Dourado',
-      'Av. Paulista',
-      'Bela Vista',
-      '01310-200',
-      -23.5614,
-      -46.6559,
+      'Rua Bernardino de Campos',
+      'Centro',
+      '15015-300',
+      -20.8197,
+      -49.3794,
     );
     const clinica = await customer(
       'Clínica Sorriso',
-      'Rua Augusta',
-      'Consolação',
-      '01304-001',
-      -23.554,
-      -46.658,
+      'Av. Alberto Andaló',
+      'Centro',
+      '15015-000',
+      -20.8143,
+      -49.3786,
     );
     const mercado = await customer(
       'Mercado Bom Preço',
-      'Rua dos Pinheiros',
-      'Pinheiros',
-      '05422-001',
-      -23.5671,
-      -46.6927,
+      'Av. Bady Bassitt',
+      'Vila Imperial',
+      '15015-700',
+      -20.8226,
+      -49.3913,
     );
     const escritorio = await customer(
       'Escritório Alfa Contabilidade',
-      'Rua da Mooca',
-      'Mooca',
-      '03104-002',
-      -23.5587,
-      -46.5996,
+      'Av. José Munia',
+      'Jardim Redentor',
+      '15085-350',
+      -20.8381,
+      -49.3962,
     );
 
     const tech = (name: string, email: string, jobTitle: string) =>
@@ -143,9 +143,9 @@ export class SeedService implements OnApplicationBootstrap {
       'joao@fieldops.local',
       'Técnico de redes',
     );
-    await this.reportLocation.execute(carlos.id, -23.5605, -46.6533);
-    await this.reportLocation.execute(ana.id, -23.5689, -46.6481);
-    await this.reportLocation.execute(joao.id, -23.5505, -46.6333);
+    await this.reportLocation.execute(carlos.id, -20.8166, -49.382);
+    await this.reportLocation.execute(ana.id, -20.8101, -49.3698);
+    await this.reportLocation.execute(joao.id, -20.829, -49.388);
 
     const inHours = (h: number) =>
       new Date(Date.now() + h * 3600_000).toISOString();
@@ -195,7 +195,7 @@ export class SeedService implements OnApplicationBootstrap {
     );
     await this.orders.run(
       inProgress.id,
-      { type: 'check-in', coords: { latitude: -23.5589, longitude: -46.5999 } },
+      { type: 'check-in', coords: { latitude: -20.8383, longitude: -49.3965 } },
       actor,
     );
 

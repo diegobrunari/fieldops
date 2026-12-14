@@ -1,6 +1,6 @@
 /**
  * Erros de domínio: expressam violações de regra de negócio sem depender de HTTP.
- * A camada de apresentação (DomainExceptionFilter) traduz cada tipo em um status HTTP.
+ * A camada de apresentação (DomainExceptionFilter) traduz cada tipo em um erro GraphQL com code/status.
  */
 export abstract class DomainError extends Error {
   abstract readonly code: string;

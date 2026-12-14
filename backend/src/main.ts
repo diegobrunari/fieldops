@@ -1,7 +1,6 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import type { AppConfig } from './config/env.validation';
@@ -12,7 +11,9 @@ async function bootstrap() {
   const config = app.get<ConfigService<AppConfig, true>>(ConfigService);
 
   app.setGlobalPrefix('api');
-  app.use(helmet());
+  // CSP desligada: o GraphiQL (IDE do GraphQL) carrega scripts de CDN. A API só
+  // devolve JSON, então a CSP aqui protegeria pouco; os demais headers ficam.
+  app.use(helmet({ contentSecurityPolicy: false }));
   app.enableCors({
     origin: config
       .get('CORS_ORIGIN', { infer: true })
@@ -22,7 +23,7 @@ async function bootstrap() {
   });
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist: true, // remove campos não declarados no DTO (evita mass assignment)
+      whitelist: true, // remove campos não declarados no input (evita mass assignment)
       forbidNonWhitelisted: true, // ...e rejeita a requisição se vierem
       transform: true,
     }),
@@ -30,22 +31,10 @@ async function bootstrap() {
   app.useGlobalFilters(new DomainExceptionFilter());
   app.enableShutdownHooks();
 
-  const swagger = new DocumentBuilder()
-    .setTitle('FieldOps API')
-    .setDescription('Gestão de equipes e ordens de serviço em campo')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  SwaggerModule.setup(
-    'api/docs',
-    app,
-    SwaggerModule.createDocument(app, swagger),
-  );
-
   const port = config.get('PORT', { infer: true });
   await app.listen(port);
   Logger.log(
-    `API em http://localhost:${port}/api  |  Swagger em http://localhost:${port}/api/docs`,
+    `GraphQL em http://localhost:${port}/api/graphql (GraphiQL no navegador)`,
     'Bootstrap',
   );
 }

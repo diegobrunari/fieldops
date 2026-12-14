@@ -71,8 +71,8 @@ describe('ServiceOrder', () => {
     const o = openOrder();
     o.assign('col-1', later(60), ACTOR, NOW);
     o.checkInAt(
-      GeoPoint.create(-23.5614, -46.6459),
-      GeoPoint.create(-23.5614, -46.6559),
+      GeoPoint.create(-20.8113, -49.3658), // ~1 km a leste do cliente
+      GeoPoint.create(-20.8113, -49.3758),
       ACTOR,
       later(60),
     );

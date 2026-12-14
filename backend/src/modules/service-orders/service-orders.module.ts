@@ -14,7 +14,7 @@ import {
 } from './infrastructure/service-order.orm-entities';
 import { TypeOrmServiceOrderReadModel } from './infrastructure/typeorm-service-order.read-model';
 import { TypeOrmServiceOrderRepository } from './infrastructure/typeorm-service-order.repository';
-import { ServiceOrdersController } from './presentation/service-orders.controller';
+import { ServiceOrdersResolver } from './presentation/service-orders.resolver';
 
 /** Ordens de serviço: o núcleo do sistema. */
 @Module({
@@ -26,8 +26,8 @@ import { ServiceOrdersController } from './presentation/service-orders.controlle
     CustomersModule,
     WorkforceModule,
   ],
-  controllers: [ServiceOrdersController],
   providers: [
+    ServiceOrdersResolver,
     {
       provide: ServiceOrderRepository,
       useClass: TypeOrmServiceOrderRepository,

@@ -19,7 +19,7 @@ import {
 } from './infrastructure/adapters';
 import { UserOrmEntity } from './infrastructure/user.orm-entity';
 import { JwtAuthGuard, RolesGuard } from './presentation/auth.guards';
-import { AuthController } from './presentation/identity.controllers';
+import { IdentityResolver } from './presentation/identity.resolver';
 
 /** Login, usuários e permissões. Os guards valem para a API inteira. */
 @Module({
@@ -33,8 +33,8 @@ import { AuthController } from './presentation/identity.controllers';
       }),
     }),
   ],
-  controllers: [AuthController],
   providers: [
+    IdentityResolver,
     { provide: UserRepository, useClass: TypeOrmUserRepository },
     { provide: PasswordHasher, useClass: BcryptPasswordHasher },
     { provide: TokenService, useClass: JwtTokenService },

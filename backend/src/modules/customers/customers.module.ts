@@ -10,13 +10,13 @@ import {
 import { CustomerRepository } from './domain/customer.repository';
 import { CustomerOrmEntity } from './infrastructure/customer.orm-entity';
 import { TypeOrmCustomerRepository } from './infrastructure/typeorm-customer.repository';
-import { CustomersController } from './presentation/customers.controller';
+import { CustomersResolver } from './presentation/customers.resolver';
 
 /** Bounded context Customers: clientes e locais de atendimento. */
 @Module({
   imports: [TypeOrmModule.forFeature([CustomerOrmEntity])],
-  controllers: [CustomersController],
   providers: [
+    CustomersResolver,
     { provide: CustomerRepository, useClass: TypeOrmCustomerRepository },
     CreateCustomerUseCase,
     UpdateCustomerUseCase,

@@ -1,12 +1,6 @@
-import {
-  ArgumentsHost,
-  Catch,
-  ExceptionFilter,
-  HttpException,
-  HttpStatus,
-  Logger,
-} from '@nestjs/common';
-import type { Request, Response } from 'express';
+import { Catch, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import { GqlExceptionFilter } from '@nestjs/graphql';
+import { GraphQLError } from 'graphql';
 import {
   BusinessRuleViolationError,
   ConflictError,
@@ -31,52 +25,48 @@ const STATUS_BY_ERROR: [
 ];
 
 /**
- * Envelope único de erro da API:
- * { statusCode, code, message, path, timestamp }
- * - DomainError → status mapeado acima (domínio não conhece HTTP).
- * - HttpException (validação, guards) → status original.
- * - Qualquer outra coisa → 500 genérico + log (não vaza stack para o cliente).
+ * Em GraphQL a resposta HTTP é sempre 200 e os erros vão em `errors[]`.
+ * Este filtro padroniza cada erro como:
+ *   { message, extensions: { code, status } }
+ * - DomainError → `code` do domínio + status equivalente (o domínio não conhece transporte).
+ * - HttpException (validação, guards) → status original; mensagens de validação juntadas.
+ * - Qualquer outra coisa → "Erro interno" + log (não vaza detalhes para o cliente).
+ * O `status` em extensions deixa o frontend tratar 401/403 como faria no REST.
  */
 @Catch()
-export class DomainExceptionFilter implements ExceptionFilter {
+export class DomainExceptionFilter implements GqlExceptionFilter {
   private readonly logger = new Logger('ExceptionFilter');
 
-  catch(exception: unknown, host: ArgumentsHost) {
-    const ctx = host.switchToHttp();
-    const res = ctx.getResponse<Response>();
-    const req = ctx.getRequest<Request>();
-
-    let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
-    let code = 'INTERNAL_ERROR';
-    let message: string | string[] = 'Erro interno do servidor';
+  catch(exception: unknown): GraphQLError {
+    if (exception instanceof GraphQLError) return exception;
 
     if (exception instanceof DomainError) {
-      status =
+      const status =
         STATUS_BY_ERROR.find(([type]) => exception instanceof type)?.[1] ??
         HttpStatus.BAD_REQUEST;
-      code = exception.code;
-      message = exception.message;
-    } else if (exception instanceof HttpException) {
-      status = exception.getStatus();
+      return error(exception.message, exception.code, status);
+    }
+
+    if (exception instanceof HttpException) {
+      const status = exception.getStatus();
       const body = exception.getResponse();
-      code = HttpStatus[status] ?? 'HTTP_ERROR';
-      message =
+      const raw =
         typeof body === 'object' && body !== null && 'message' in body
           ? (body as { message: string | string[] }).message
           : exception.message;
-    } else {
-      this.logger.error(
-        `Erro não tratado em ${req.method} ${req.url}`,
-        (exception as Error)?.stack,
-      );
+      const message = Array.isArray(raw) ? raw.join('; ') : raw;
+      return error(message, HttpStatus[status] ?? 'HTTP_ERROR', status);
     }
 
-    res.status(status).json({
-      statusCode: status,
-      code,
-      message,
-      path: req.url,
-      timestamp: new Date().toISOString(),
-    });
+    this.logger.error('Erro não tratado', (exception as Error)?.stack);
+    return error(
+      'Erro interno do servidor',
+      'INTERNAL_ERROR',
+      HttpStatus.INTERNAL_SERVER_ERROR,
+    );
   }
+}
+
+function error(message: string, code: string, status: number) {
+  return new GraphQLError(message, { extensions: { code, status } });
 }

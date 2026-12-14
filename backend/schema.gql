@@ -1,0 +1,364 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+type Address {
+  city: String!
+  complement: String
+  district: String!
+  latitude: Float
+  longitude: Float
+  number: String!
+  state: String!
+  street: String!
+  zipCode: String!
+}
+
+input AddressInput {
+  city: String!
+  complement: String
+  district: String!
+  latitude: Float
+  longitude: Float
+  number: String!
+  state: String!
+  street: String!
+  zipCode: String!
+}
+
+input AssignInput {
+  collaboratorId: ID!
+  scheduledFor: String!
+}
+
+type AuthPayload {
+  accessToken: String!
+  user: User!
+}
+
+input CancelInput {
+  reason: String!
+}
+
+type CheckIn {
+  at: String!
+
+  """Distância (m) entre o check-in e o cliente"""
+  distanceMeters: Int
+  latitude: Float
+  longitude: Float
+}
+
+type CheckOut {
+  at: String!
+  latitude: Float
+  longitude: Float
+}
+
+type Collaborator {
+  active: Boolean!
+  email: String!
+  id: ID!
+  jobTitle: String!
+  lastLocation: LastLocation
+  name: String!
+  phone: String
+  skills: [String!]!
+}
+
+input CollaboratorFilter {
+  active: Boolean
+  page: Int! = 1
+  pageSize: Int! = 20
+  search: String
+}
+
+input CollaboratorInput {
+  email: String!
+  jobTitle: String!
+  name: String!
+  phone: String
+  skills: [String!]
+}
+
+type CollaboratorPage {
+  items: [Collaborator!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+}
+
+input CompleteInput {
+  latitude: Float
+  longitude: Float
+  notes: String!
+}
+
+input CoordsInput {
+  latitude: Float
+  longitude: Float
+}
+
+input CreateCollaboratorInput {
+  """Se informado, cria o login do técnico com esta senha"""
+  accessPassword: String
+  email: String!
+  jobTitle: String!
+  name: String!
+  phone: String
+  skills: [String!]
+}
+
+input CreateServiceOrderInput {
+  collaboratorId: ID
+  customerId: ID!
+  description: String
+  estimatedMinutes: Int!
+  priority: ServiceOrderPriority!
+  scheduledFor: String
+  title: String!
+}
+
+type Customer {
+  active: Boolean!
+  address: Address!
+  createdAt: String!
+  document: String
+
+  """CPF ou CNPJ"""
+  documentType: String
+  email: String
+  id: ID!
+  name: String!
+  notes: String
+  phone: String
+  updatedAt: String!
+}
+
+input CustomerFilter {
+  active: Boolean
+  page: Int! = 1
+  pageSize: Int! = 20
+  search: String
+}
+
+input CustomerInput {
+  address: AddressInput!
+
+  """CPF ou CNPJ (com ou sem máscara)"""
+  document: String
+  email: String
+  name: String!
+  notes: String
+  phone: String
+}
+
+type CustomerPage {
+  items: [Customer!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+}
+
+type Dashboard {
+  avgWorkedMinutesLast30Days: Int
+  countsByStatus: StatusCounts!
+  today: TodayStats!
+  upcoming: [ServiceOrder!]!
+  workload: [Workload!]!
+}
+
+type Health {
+  database: String!
+  status: String!
+  timestamp: String!
+}
+
+type HistoryEntry {
+  at: String!
+  byUser: String!
+  from: ServiceOrderStatus
+  id: ID!
+  note: String
+  to: ServiceOrderStatus!
+}
+
+type LastLocation {
+  at: String!
+  latitude: Float!
+  longitude: Float!
+}
+
+input LocationInput {
+  latitude: Float!
+  longitude: Float!
+}
+
+input LoginInput {
+  email: String!
+  password: String!
+}
+
+type Mutation {
+  assignServiceOrder(id: ID!, input: AssignInput!): ServiceOrderDetail!
+  cancelServiceOrder(id: ID!, input: CancelInput!): ServiceOrderDetail!
+  checkIn(coords: CoordsInput, id: ID!): ServiceOrderDetail!
+  completeServiceOrder(id: ID!, input: CompleteInput!): ServiceOrderDetail!
+  createCollaborator(input: CreateCollaboratorInput!): Collaborator!
+  createCustomer(input: CustomerInput!): Customer!
+  createServiceOrder(input: CreateServiceOrderInput!): ServiceOrderDetail!
+  login(input: LoginInput!): AuthPayload!
+  reportMyLocation(input: LocationInput!): Boolean!
+  setCollaboratorActive(active: Boolean!, id: ID!): Collaborator!
+  setCustomerActive(active: Boolean!, id: ID!): Customer!
+  startRoute(id: ID!): ServiceOrderDetail!
+  updateCollaborator(id: ID!, input: CollaboratorInput!): Collaborator!
+  updateCustomer(id: ID!, input: CustomerInput!): Customer!
+}
+
+type OrderCollaborator {
+  id: ID!
+  name: String!
+}
+
+type OrderCustomer {
+  address: String!
+  id: ID!
+  latitude: Float
+  longitude: Float
+  name: String!
+  phone: String
+}
+
+type Query {
+  collaboratorLocations: [Collaborator!]!
+  collaborators(filter: CollaboratorFilter): CollaboratorPage!
+  customer(id: ID!): Customer!
+  customers(filter: CustomerFilter): CustomerPage!
+  dashboard(
+    """Date.getTimezoneOffset() do navegador"""
+    tzOffset: Int! = 180
+  ): Dashboard!
+  health: Health!
+  me: User!
+  serviceOrder(id: ID!): ServiceOrderDetail!
+  serviceOrders(filter: ServiceOrderFilter): ServiceOrderPage!
+}
+
+type ServiceOrder {
+  cancellationReason: String
+  checkIn: CheckIn
+  checkOut: CheckOut
+
+  """Ex.: OS-000123"""
+  code: String!
+  collaborator: OrderCollaborator
+  completionNotes: String
+  createdAt: String!
+  customer: OrderCustomer!
+  description: String
+  estimatedMinutes: Int!
+  id: ID!
+  number: Int!
+  priority: ServiceOrderPriority!
+  scheduledFor: String
+  status: ServiceOrderStatus!
+  title: String!
+  updatedAt: String!
+  workedMinutes: Int
+}
+
+type ServiceOrderDetail {
+  cancellationReason: String
+  checkIn: CheckIn
+  checkOut: CheckOut
+
+  """Ex.: OS-000123"""
+  code: String!
+  collaborator: OrderCollaborator
+  completionNotes: String
+  createdAt: String!
+  customer: OrderCustomer!
+  description: String
+  estimatedMinutes: Int!
+  history: [HistoryEntry!]!
+  id: ID!
+  number: Int!
+  priority: ServiceOrderPriority!
+  scheduledFor: String
+  status: ServiceOrderStatus!
+  title: String!
+  updatedAt: String!
+  workedMinutes: Int
+}
+
+input ServiceOrderFilter {
+  collaboratorId: ID
+  from: String
+  page: Int! = 1
+  pageSize: Int! = 20
+  search: String
+  status: [ServiceOrderStatus!]
+  to: String
+}
+
+type ServiceOrderPage {
+  items: [ServiceOrder!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+}
+
+enum ServiceOrderPriority {
+  HIGH
+  LOW
+  MEDIUM
+  URGENT
+}
+
+enum ServiceOrderStatus {
+  CANCELLED
+  COMPLETED
+  EN_ROUTE
+  IN_PROGRESS
+  OPEN
+  SCHEDULED
+}
+
+type StatusCounts {
+  CANCELLED: Int!
+  COMPLETED: Int!
+  EN_ROUTE: Int!
+  IN_PROGRESS: Int!
+  OPEN: Int!
+  SCHEDULED: Int!
+}
+
+type TodayStats {
+  completed: Int!
+  late: Int!
+  scheduled: Int!
+}
+
+type User {
+  active: Boolean!
+  collaboratorId: ID
+  createdAt: String!
+  email: String!
+  id: ID!
+  name: String!
+  role: UserRole!
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  TECHNICIAN
+}
+
+type Workload {
+  collaboratorId: ID!
+  completedToday: Int!
+  name: String!
+  open: Int!
+}

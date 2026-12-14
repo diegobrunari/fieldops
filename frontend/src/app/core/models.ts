@@ -1,4 +1,4 @@
-/** Tipos espelhando as "views" da API (contrato HTTP). */
+/** Tipos espelhando o schema GraphQL da API (backend/schema.gql). */
 
 export type UserRole = 'ADMIN' | 'MANAGER' | 'TECHNICIAN';
 
@@ -152,8 +152,13 @@ export interface Dashboard {
   upcoming: ServiceOrder[];
 }
 
+/** Erro já normalizado pelo errorInterceptor. */
 export interface ApiError {
-  statusCode: number;
   code: string;
-  message: string | string[];
+  message: string;
+}
+
+export interface GraphqlResponse {
+  data?: unknown;
+  errors?: { message: string; extensions?: { code?: string; status?: number } }[];
 }

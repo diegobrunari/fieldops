@@ -1,7 +1,7 @@
-import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { GraphqlClient } from './api.services';
 import { LoginResponse, User, UserRole } from './models';
 
 const STORAGE_KEY = 'fieldops.session';
@@ -17,7 +17,7 @@ interface Session {
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly http = inject(HttpClient);
+  private readonly gql = inject(GraphqlClient);
   private readonly router = inject(Router);
   private readonly session = signal<Session | null>(this.restore());
 
@@ -28,7 +28,12 @@ export class AuthService {
 
   async login(email: string, password: string): Promise<User> {
     const res = await firstValueFrom(
-      this.http.post<LoginResponse>('/api/auth/login', { email, password }),
+      this.gql.request<LoginResponse>(
+        `mutation($input: LoginInput!) {
+          login(input: $input) { accessToken user { id name email role active collaboratorId } }
+        }`,
+        { input: { email, password } },
+      ),
     );
     const session = { token: res.accessToken, user: res.user };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(session));

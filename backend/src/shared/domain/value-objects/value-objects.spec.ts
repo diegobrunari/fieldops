@@ -16,9 +16,10 @@ describe('Value Objects', () => {
   it('GeoPoint valida faixa e calcula distância', () => {
     expect(() => GeoPoint.create(91, 0)).toThrow(InvalidArgumentError);
     expect(() => GeoPoint.create(0, -181)).toThrow(InvalidArgumentError);
-    const paulista = GeoPoint.create(-23.5614, -46.6559);
-    const se = GeoPoint.create(-23.5505, -46.6333);
-    const d = paulista.distanceTo(se);
+    // Mesma latitude, 0,025° de longitude em Rio Preto ≈ 2,6 km.
+    const catedral = GeoPoint.create(-20.8113, -49.3758);
+    const leste = GeoPoint.create(-20.8113, -49.3508);
+    const d = catedral.distanceTo(leste);
     expect(d).toBeGreaterThan(2400);
     expect(d).toBeLessThan(2700);
     expect(GeoPoint.createOptional(null, 1)).toBeNull();
@@ -41,16 +42,18 @@ describe('Value Objects', () => {
 
   it('Address normaliza CEP/UF e monta linha única', () => {
     const a = Address.create({
-      street: 'Av. Paulista',
+      street: 'Av. Alberto Andaló',
       number: '1000',
-      district: 'Bela Vista',
-      city: 'São Paulo',
+      district: 'Centro',
+      city: 'São José do Rio Preto',
       state: 'sp',
-      zipCode: '01310-100',
+      zipCode: '15015-000',
     });
-    expect(a.zipCode).toBe('01310100');
+    expect(a.zipCode).toBe('15015000');
     expect(a.state).toBe('SP');
-    expect(a.oneLine()).toBe('Av. Paulista, 1000 - Bela Vista, São Paulo/SP');
+    expect(a.oneLine()).toBe(
+      'Av. Alberto Andaló, 1000 - Centro, São José do Rio Preto/SP',
+    );
     expect(() =>
       Address.create({
         street: 'a',
@@ -58,7 +61,7 @@ describe('Value Objects', () => {
         district: 'b',
         city: 'c',
         state: 'SPP',
-        zipCode: '01310100',
+        zipCode: '15015000',
       }),
     ).toThrow();
   });

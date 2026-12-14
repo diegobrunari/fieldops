@@ -13,13 +13,13 @@ import {
   CollaboratorOrmEntity,
   TypeOrmCollaboratorRepository,
 } from './infrastructure/collaborator.persistence';
-import { CollaboratorsController } from './presentation/collaborators.controller';
+import { CollaboratorsResolver } from './presentation/collaborators.resolver';
 
 /** Equipe de campo (colaboradores). */
 @Module({
   imports: [TypeOrmModule.forFeature([CollaboratorOrmEntity]), IdentityModule],
-  controllers: [CollaboratorsController],
   providers: [
+    CollaboratorsResolver,
     {
       provide: CollaboratorRepository,
       useClass: TypeOrmCollaboratorRepository,

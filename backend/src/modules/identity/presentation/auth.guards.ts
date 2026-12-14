@@ -6,10 +6,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Request } from 'express';
 import { TokenService, UserRepository } from '../domain/ports';
 import { UserRole } from '../domain/user.entity';
-import { AuthUser, IS_PUBLIC_KEY, ROLES_KEY } from './auth.decorators';
+import { IS_PUBLIC_KEY, requestOf, ROLES_KEY } from './auth.decorators';
 
 /**
  * Guard global de autenticação (JWT Bearer). Não usamos Passport: para um único
@@ -34,10 +33,9 @@ export class JwtAuthGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
-    const req = context
-      .switchToHttp()
-      .getRequest<Request & { user?: AuthUser }>();
-    const [type, token] = (req.headers.authorization ?? '').split(' ');
+    const req = requestOf(context);
+    const header = req.headers.authorization;
+    const [type, token] = (typeof header === 'string' ? header : '').split(' ');
     if (type !== 'Bearer' || !token)
       throw new UnauthorizedException('Token ausente');
 
@@ -72,7 +70,7 @@ export class RolesGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
     if (!roles?.length) return true;
-    const user = context.switchToHttp().getRequest<{ user?: AuthUser }>().user;
+    const user = requestOf(context).user;
     if (!user || !roles.includes(user.role)) {
       throw new ForbiddenException('Seu perfil não tem acesso a este recurso');
     }
