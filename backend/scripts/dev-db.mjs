@@ -3,10 +3,9 @@
  * para desenvolvimento sem Docker. Os dados ficam em backend/.pgdata (gitignored).
  *
  * Uso: npm run db:dev   (Ctrl+C para parar)
- * Com Docker disponível prefira: docker compose up -d db  (na raiz do projeto)
  */
 import EmbeddedPostgres from 'embedded-postgres';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { config } from 'dotenv';
 
@@ -25,6 +24,7 @@ if (firstRun) {
   console.log('[dev-db] Inicializando cluster em', databaseDir);
   await pg.initialise();
 }
+removeStaleLock();
 await pg.start();
 if (firstRun) {
   await pg.createDatabase(database);
@@ -41,3 +41,21 @@ process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 // Mantém o processo vivo enquanto o Postgres roda.
 setInterval(() => {}, 1 << 30);
+
+/**
+ * Se o terminal for fechado sem Ctrl+C, o Postgres morre sem apagar o
+ * postmaster.pid e o próximo start falha com "lock file already exists".
+ * Removemos a trava só quando o processo dono dela não existe mais.
+ */
+function removeStaleLock() {
+  const lock = resolve(databaseDir, 'postmaster.pid');
+  if (!existsSync(lock)) return;
+  const pid = Number(readFileSync(lock, 'utf8').split(/\r?\n/)[0]);
+  try {
+    process.kill(pid, 0); // não mata: só testa se o processo existe
+    return; // ainda rodando: deixa o Postgres reclamar normalmente
+  } catch {
+    rmSync(lock);
+    console.log(`[dev-db] Removida trava antiga (processo ${pid} não existe mais)`);
+  }
+}
