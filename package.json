@@ -20,5 +20,13 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true,
+    "lmdb@3.5.1": true,
+    "msgpackr-extract@3.0.7": true,
+    "@apollo/protobufjs@1.2.8": true,
+    "@embedded-postgres/windows-x64@18.7.0-beta.19": true,
+    "@parcel/watcher@2.6.0": true
   }
 }
