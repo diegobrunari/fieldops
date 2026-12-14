@@ -209,7 +209,12 @@ export class SeedService implements OnApplicationBootstrap {
     await this.orders.run(done.id, { type: 'check-in', coords: {} }, actor);
     await this.orders.run(
       done.id,
-      { type: 'complete', notes: 'Dois disjuntores substituídos.', coords: {} },
+      {
+        type: 'complete',
+        notes: 'Dois disjuntores substituídos.',
+        receivedBy: 'Sr. Antônio (proprietário)',
+        coords: {},
+      },
       actor,
     );
   }

@@ -6,25 +6,25 @@ Projeto de teste técnico inspirado no Field Control. O gestor cadastra clientes
 
 ## Como rodar
 
-Precisa de Node.js 22 ou mais novo. Abra três terminais:
+Precisa de Node.js 22 ou mais novo. Na raiz do projeto:
 
 ```powershell
-cd backend; npm.cmd install; npm.cmd run db:dev
+npm.cmd install
 ```
 
 ```powershell
-cd backend; npm.cmd run start:dev
+npm.cmd run dev
 ```
 
-```powershell
-cd frontend; npm.cmd install; npm.cmd start
-```
+O `dev` sobe banco, API e frontend juntos, cada um com sua cor no terminal. Para subir separado (útil no VS Code, um terminal para cada): `npm.cmd run db`, `npm.cmd run api` e `npm.cmd run web`.
 
 - `db:dev` sobe um PostgreSQL embutido (não precisa instalar Postgres nem Docker).
 - A API GraphQL sobe em http://localhost:3000/api/graphql, cria as tabelas sozinha e, na primeira vez, popula dados de exemplo (clientes e técnicos em São José do Rio Preto). Abrindo esse endereço no navegador aparece o GraphiQL, onde dá para explorar o schema e testar as operações. O schema gerado fica salvo em `backend/schema.gql`.
 - O sistema abre em http://localhost:4200.
 
 `npm.cmd` em vez de `npm` porque o PowerShell desta máquina bloqueia scripts `.ps1`.
+
+Se o terminal do banco for fechado sem Ctrl+C, o próximo `db` limpa sozinho a trava que o Postgres deixa para trás.
 
 ### Usuários de exemplo
 
@@ -38,11 +38,14 @@ Na tela de login há atalhos que preenchem essas contas.
 
 ## O que dá para fazer
 
-- **Gestor:** painel com as OS por etapa, mapa da equipe e dos clientes e carga de cada técnico. Também cadastra clientes e colaboradores (com login opcional para o técnico), cria OS, agenda/reagenda e cancela.
-- **Técnico:** agenda com as próprias OS; inicia deslocamento, faz check-in (o sistema registra a distância até o cliente) e conclui com um relato. Também pode enviar a localização atual.
+- **Gestor:** painel com as OS por etapa, mapa da equipe e dos clientes e carga de cada técnico. O painel se atualiza sozinho (WebSocket) quando uma OS é criada ou muda de etapa e quando um técnico envia a posição. Também cadastra clientes e colaboradores (com login opcional para o técnico), cria OS, agenda/reagenda e cancela.
+- **Inativar técnico:** antes de inativar, o sistema confere as OS dele. As agendadas passam para um substituto escolhido na hora, com o mesmo horário. Se ele estiver em atendimento, a inativação espera a OS ser concluída ou cancelada, para nenhuma OS ficar sem responsável.
+- **Técnico:** agenda com as próprias OS; inicia deslocamento, faz check-in (o sistema registra a distância até o cliente) e encerra em duas etapas: preenche o relato, quem acompanhou no local e a conferência com o cliente, revisa um comprovante e confirma. Também pode enviar a localização atual.
 - **Ciclo da OS:** Aberta → Agendada → Em deslocamento → Em execução → Concluída (ou Cancelada). Cada mudança fica no histórico da OS, com quem fez e quando.
 
 ## Arquitetura
+
+O repositório é um monorepo com npm workspaces: `backend/` (API) e `frontend/` (web) num só lugar, com uma instalação e scripts únicos na raiz.
 
 O backend segue DDD com clean architecture, sem levar as regras ao extremo. Cada área do negócio é um módulo com quatro pastas:
 
@@ -67,6 +70,7 @@ Principais escolhas:
 - **Toda operação exige login por padrão**; as públicas (`login` e `health`) são marcadas explicitamente. O técnico só enxerga e mexe nas próprias OS; só gestor/admin cancela ou reagenda.
 - **Listagens e painel** usam consultas SQL com JOIN (`typeorm-service-order.read-model.ts`), em vez de montar entidade por entidade.
 - **GraphQL code-first:** os tipos do schema são classes TypeScript com decorators, ao lado dos resolvers. Os casos de uso e o domínio não mudaram ao trocar REST por GraphQL; só a camada `presentation`. No frontend, um cliente mínimo (`GraphqlClient`, um POST com query e variáveis) substitui o Apollo Client, que não faria falta aqui.
+- **Tempo real:** os casos de uso publicam avisos por uma interface (`LiveEvents`); a implementação atual entrega via GraphQL subscription (WebSocket, protocolo graphql-ws). O token vai na abertura da conexão e passa pelo mesmo guard das queries.
 - **Migrations** criam o banco; ele nunca é alterado "automaticamente" a partir do código.
 
 O frontend usa componentes standalone e signals (padrão do Angular 21), com uma tela por arquivo em `frontend/src/app/features/`.
@@ -85,4 +89,4 @@ Os testes cobrem as regras do domínio: fluxo da OS, validações, distância do
 
 ## Fora do escopo (próximos passos naturais)
 
-Fotos e assinatura no atendimento, modo offline para o técnico, notificações e suporte a várias empresas no mesmo sistema.
+Fotos e assinatura digital no encerramento, modo offline para o técnico, notificações e suporte a várias empresas no mesmo sistema.

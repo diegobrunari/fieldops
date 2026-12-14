@@ -20,7 +20,12 @@ const orders = {
 } as unknown as ServiceOrderRepository;
 const readModel = {
   detail: (id: string) =>
-    Promise.resolve({ id, status: store.get(id)!.status }),
+    Promise.resolve({
+      id,
+      code: 'OS-000001',
+      status: store.get(id)!.status,
+      customer: { name: 'Cliente' },
+    }),
 } as unknown as ServiceOrderReadModel;
 const customers = {
   findById: (id: string) =>
@@ -54,6 +59,7 @@ describe('ServiceOrderCommands', () => {
     customers,
     collaborators,
     clock,
+    { publish: () => undefined },
   );
 
   it('técnico só opera a OS atribuída a ele; gestor cancela, técnico não', async () => {

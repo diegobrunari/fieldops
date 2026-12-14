@@ -92,6 +92,9 @@ input CompleteInput {
   latitude: Float
   longitude: Float
   notes: String!
+
+  """Quem acompanhou o atendimento no cliente"""
+  receivedBy: String!
 }
 
 input CoordsInput {
@@ -189,6 +192,18 @@ type LastLocation {
   longitude: Float!
 }
 
+type LiveEvent {
+  at: String!
+  message: String!
+  type: LiveEventType!
+}
+
+enum LiveEventType {
+  LOCATION_UPDATED
+  ORDER_CREATED
+  ORDER_UPDATED
+}
+
 input LocationInput {
   latitude: Float!
   longitude: Float!
@@ -207,9 +222,10 @@ type Mutation {
   createCollaborator(input: CreateCollaboratorInput!): Collaborator!
   createCustomer(input: CustomerInput!): Customer!
   createServiceOrder(input: CreateServiceOrderInput!): ServiceOrderDetail!
+  deactivateCollaborator(id: ID!, replacementId: ID): Collaborator!
   login(input: LoginInput!): AuthPayload!
+  reactivateCollaborator(id: ID!): Collaborator!
   reportMyLocation(input: LocationInput!): Boolean!
-  setCollaboratorActive(active: Boolean!, id: ID!): Collaborator!
   setCustomerActive(active: Boolean!, id: ID!): Customer!
   startRoute(id: ID!): ServiceOrderDetail!
   updateCollaborator(id: ID!, input: CollaboratorInput!): Collaborator!
@@ -254,6 +270,9 @@ type ServiceOrder {
   code: String!
   collaborator: OrderCollaborator
   completionNotes: String
+
+  """Quem acompanhou o atendimento no cliente"""
+  completionReceivedBy: String
   createdAt: String!
   customer: OrderCustomer!
   description: String
@@ -277,6 +296,9 @@ type ServiceOrderDetail {
   code: String!
   collaborator: OrderCollaborator
   completionNotes: String
+
+  """Quem acompanhou o atendimento no cliente"""
+  completionReceivedBy: String
   createdAt: String!
   customer: OrderCustomer!
   description: String
@@ -332,6 +354,10 @@ type StatusCounts {
   IN_PROGRESS: Int!
   OPEN: Int!
   SCHEDULED: Int!
+}
+
+type Subscription {
+  liveUpdates: LiveEvent!
 }
 
 type TodayStats {

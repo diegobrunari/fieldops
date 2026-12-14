@@ -50,7 +50,7 @@ class LastLocation {
 }
 
 @ObjectType('Collaborator')
-class CollaboratorType {
+export class CollaboratorType {
   @Field(() => ID) id!: string;
   @Field() name!: string;
   @Field() email!: string;
@@ -172,12 +172,12 @@ export class CollaboratorsResolver {
     return this.updateUc.execute(id, input);
   }
 
+  /** Inativar fica em deactivateCollaborator (módulo de OS), que cuida das OS pendentes. */
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   @Mutation(() => CollaboratorType)
-  setCollaboratorActive(
+  reactivateCollaborator(
     @Args('id', { type: () => ID }, ParseUUIDPipe) id: string,
-    @Args('active') active: boolean,
   ) {
-    return this.setActiveUc.execute(id, active);
+    return this.setActiveUc.execute(id, true);
   }
 }

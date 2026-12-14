@@ -55,7 +55,8 @@ describe('ServiceOrder', () => {
     o.assign('col-1', later(60), ACTOR, NOW);
     o.startRoute(ACTOR, later(50));
     o.checkInAt(null, null, ACTOR, later(70));
-    o.complete('Tudo certo', null, ACTOR, later(130));
+    o.complete('Tudo certo', 'Maria (gerente)', null, ACTOR, later(130));
+    expect(o.completionReceivedBy).toBe('Maria (gerente)');
     expect(o.status).toBe(ServiceOrderStatus.COMPLETED);
     expect(o.workedMinutes).toBe(60);
     expect(o.history.map((h) => h.to)).toEqual([
@@ -84,7 +85,7 @@ describe('ServiceOrder', () => {
     expect(() => openOrder().startRoute(ACTOR, NOW)).toThrow(
       BusinessRuleViolationError,
     );
-    expect(() => openOrder().complete('ok', null, ACTOR, NOW)).toThrow(
+    expect(() => openOrder().complete('ok', 'Maria', null, ACTOR, NOW)).toThrow(
       BusinessRuleViolationError,
     );
   });
@@ -93,11 +94,33 @@ describe('ServiceOrder', () => {
     const o = openOrder();
     o.assign('col-1', later(10), ACTOR, NOW);
     o.checkInAt(null, null, ACTOR, later(10));
-    expect(() => o.complete('  ', null, ACTOR, later(20))).toThrow(
+    expect(() => o.complete('  ', 'Maria', null, ACTOR, later(20))).toThrow(
+      InvalidArgumentError,
+    );
+    expect(() => o.complete('Feito', ' ', null, ACTOR, later(20))).toThrow(
       InvalidArgumentError,
     );
     expect(() => openOrder().cancel('', ACTOR, NOW)).toThrow(
       InvalidArgumentError,
+    );
+  });
+
+  it('transfere OS agendada para outro técnico, mantendo o horário', () => {
+    const o = openOrder();
+    o.assign('col-1', later(60), ACTOR, NOW);
+    o.transferTo('col-2', ACTOR, later(5));
+    expect(o.collaboratorId).toBe('col-2');
+    expect(o.status).toBe(ServiceOrderStatus.SCHEDULED);
+    expect(o.scheduledFor).toEqual(later(60));
+    expect(o.history.at(-1)?.note).toBe('Técnico substituído');
+  });
+
+  it('não transfere OS que já está em atendimento', () => {
+    const o = openOrder();
+    o.assign('col-1', later(10), ACTOR, NOW);
+    o.startRoute(ACTOR, later(5));
+    expect(() => o.transferTo('col-2', ACTOR, later(6))).toThrow(
+      BusinessRuleViolationError,
     );
   });
 

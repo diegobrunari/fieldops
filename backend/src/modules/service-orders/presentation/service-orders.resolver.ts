@@ -32,8 +32,10 @@ import {
   CurrentUser,
   Roles,
 } from '../../identity/presentation/auth.decorators';
+import { CollaboratorType } from '../../workforce/presentation/collaborators.resolver';
 import {
   Actor,
+  CollaboratorHandover,
   ServiceOrderCommands,
   ServiceOrderQueries,
 } from '../application/use-cases';
@@ -100,6 +102,11 @@ class ServiceOrderType {
   @Field(() => CheckOut, { nullable: true }) checkOut!: CheckOut | null;
   @Field(() => Int, { nullable: true }) workedMinutes!: number | null;
   @Field(() => String, { nullable: true }) completionNotes!: string | null;
+  @Field(() => String, {
+    nullable: true,
+    description: 'Quem acompanhou o atendimento no cliente',
+  })
+  completionReceivedBy!: string | null;
   @Field(() => String, { nullable: true }) cancellationReason!: string | null;
   @Field() createdAt!: string;
   @Field() updatedAt!: string;
@@ -206,6 +213,10 @@ class CoordsInput {
 @InputType()
 class CompleteInput extends CoordsInput {
   @Field() @IsString() @Length(3, 4000) notes!: string;
+  @Field({ description: 'Quem acompanhou o atendimento no cliente' })
+  @IsString()
+  @Length(2, 120)
+  receivedBy!: string;
 }
 
 @InputType()
@@ -247,6 +258,7 @@ export class ServiceOrdersResolver {
   constructor(
     private readonly commands: ServiceOrderCommands,
     private readonly queries: ServiceOrderQueries,
+    private readonly handover: CollaboratorHandover,
   ) {}
 
   @Query(() => ServiceOrderPage)
@@ -339,7 +351,12 @@ export class ServiceOrdersResolver {
   ) {
     return this.commands.run(
       id,
-      { type: 'complete', notes: input.notes, coords: input },
+      {
+        type: 'complete',
+        notes: input.notes,
+        receivedBy: input.receivedBy,
+        coords: input,
+      },
       toActor(user),
     );
   }
@@ -353,6 +370,25 @@ export class ServiceOrdersResolver {
     return this.commands.run(
       id,
       { type: 'cancel', reason: input.reason },
+      toActor(user),
+    );
+  }
+
+  /**
+   * Inativa o técnico. Se ele tiver OS agendadas, `replacementId` indica quem
+   * assume; se estiver em atendimento, a operação é recusada.
+   */
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Mutation(() => CollaboratorType)
+  deactivateCollaborator(
+    @Args('id', { type: () => ID }, ParseUUIDPipe) id: string,
+    @Args('replacementId', { type: () => ID, nullable: true })
+    replacementId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.handover.deactivate(
+      id,
+      replacementId ?? undefined,
       toActor(user),
     );
   }

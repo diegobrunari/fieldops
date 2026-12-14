@@ -4,6 +4,7 @@ import {
   ElementRef,
   OnDestroy,
   afterNextRender,
+  DestroyRef,
   inject,
   signal,
   viewChild,
@@ -12,9 +13,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import * as L from 'leaflet';
-import { forkJoin } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { debounceTime, forkJoin, tap } from 'rxjs';
+import { LiveUpdates } from '../core/live-updates.service';
 import { CollaboratorsApi, ServiceOrdersApi } from '../core/api.services';
-import { Collaborator, Dashboard } from '../core/models';
+import { Collaborator, Dashboard, LiveEvent } from '../core/models';
 import { PriorityFlag, STATUS_FLOW, STATUS_LABEL, StatusBadge } from '../shared/ui';
 import { buildMarkers } from './map-markers';
 
@@ -73,7 +76,23 @@ const DEFAULT_CENTER: L.LatLngTuple = [-20.8113, -49.3758];
 
       <div class="grid">
         <section class="map-wrap">
-          <h2>Equipe e próximos atendimentos</h2>
+          <div class="map-head">
+            <h2>Equipe e próximos atendimentos</h2>
+            <p class="live" [attr.data-status]="live.status()" aria-live="polite">
+              <span class="signal" [class.blink]="blink()"></span>
+              @switch (live.status()) {
+                @case ('live') {
+                  @if (lastEvent(); as e) {
+                    {{ e.message }} <time>{{ e.at | date: 'HH:mm' }}</time>
+                  } @else {
+                    Atualiza sozinho
+                  }
+                }
+                @case ('connecting') { Conectando… }
+                @case ('offline') { Sem conexão ao vivo, tentando de novo }
+              }
+            </p>
+          </div>
           <div
             #map
             class="map"
@@ -215,6 +234,55 @@ const DEFAULT_CENTER: L.LatLngTuple = [-20.8113, -49.3758];
       grid-template-columns: 1.4fr 1fr;
       gap: 28px;
     }
+    .map-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .live {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--fo-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .live time {
+      font-family: var(--fo-condensed);
+      font-weight: 600;
+    }
+    /* Sinal de trânsito: verde ao vivo, âmbar conectando, vermelho sem conexão. */
+    .signal {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--fo-amber);
+    }
+    .live[data-status='live'] .signal {
+      background: #2f9e44;
+    }
+    .live[data-status='offline'] .signal {
+      background: var(--fo-red);
+    }
+    /* Pisca uma vez quando chega um aviso (resposta a um evento, não decoração). */
+    .signal.blink {
+      animation: blink 0.9s ease-out;
+    }
+    @keyframes blink {
+      0% {
+        box-shadow: 0 0 0 0 rgb(47 158 68 / 0.6);
+      }
+      100% {
+        box-shadow: 0 0 0 10px rgb(47 158 68 / 0);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .signal.blink {
+        animation: none;
+      }
+    }
     .map {
       height: 440px;
       border: 1px solid var(--fo-line);
@@ -297,9 +365,29 @@ export class DashboardComponent implements OnDestroy {
   protected readonly today = new Date();
   protected readonly data = signal<Dashboard | null>(null);
   private locations: Collaborator[] = [];
+  /** Enquadra os pontos só na primeira carga; depois respeita o zoom do usuário. */
+  private fitted = false;
+
+  protected readonly live = inject(LiveUpdates);
+  protected readonly lastEvent = signal<LiveEvent | null>(null);
+  protected readonly blink = signal(false);
 
   constructor() {
     afterNextRender(() => this.load());
+    // Cada aviso do servidor (OS nova, mudança de etapa, posição) recarrega o
+    // painel. O debounce junta rajadas (ex.: transferência de várias OS).
+    this.live
+      .events()
+      .pipe(
+        tap((e) => {
+          this.lastEvent.set(e);
+          this.blink.set(false);
+          setTimeout(() => this.blink.set(true));
+        }),
+        debounceTime(400),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe(() => this.load());
   }
 
   load() {
@@ -325,6 +413,7 @@ export class DashboardComponent implements OnDestroy {
         attribution: '&copy; OpenStreetMap',
       }).addTo(this.map);
       this.layer = L.layerGroup().addTo(this.map);
+      this.fitted = false;
     }
     this.layer.clearLayers();
     const points: L.LatLngTuple[] = [];
@@ -341,7 +430,10 @@ export class DashboardComponent implements OnDestroy {
         .bindPopup(m.popup)
         .addTo(this.layer);
     }
-    if (points.length) this.map.fitBounds(L.latLngBounds(points).pad(0.2), { maxZoom: 15 });
+    if (points.length && !this.fitted) {
+      this.map.fitBounds(L.latLngBounds(points).pad(0.2), { maxZoom: 15 });
+      this.fitted = true;
+    }
   }
 
   ngOnDestroy() {

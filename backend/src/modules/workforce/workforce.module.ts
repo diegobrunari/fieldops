@@ -34,6 +34,7 @@ import { CollaboratorsResolver } from './presentation/collaborators.resolver';
     CollaboratorRepository,
     CreateCollaboratorUseCase,
     ReportLocationUseCase,
+    SetCollaboratorActiveUseCase,
   ],
 })
 export class WorkforceModule {}

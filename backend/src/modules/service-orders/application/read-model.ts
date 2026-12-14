@@ -42,6 +42,7 @@ export interface ServiceOrderView {
   } | null;
   workedMinutes: number | null;
   completionNotes: string | null;
+  completionReceivedBy: string | null;
   cancellationReason: string | null;
   createdAt: string;
   updatedAt: string;

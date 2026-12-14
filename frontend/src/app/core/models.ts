@@ -119,6 +119,7 @@ export interface ServiceOrder {
   checkOut: { at: string; latitude: number | null; longitude: number | null } | null;
   workedMinutes: number | null;
   completionNotes: string | null;
+  completionReceivedBy: string | null;
   cancellationReason: string | null;
   createdAt: string;
 }
@@ -161,4 +162,11 @@ export interface ApiError {
 export interface GraphqlResponse {
   data?: unknown;
   errors?: { message: string; extensions?: { code?: string; status?: number } }[];
+}
+
+/** Aviso do servidor para o painel ao vivo (GraphQL subscription). */
+export interface LiveEvent {
+  type: 'ORDER_CREATED' | 'ORDER_UPDATED' | 'LOCATION_UPDATED';
+  message: string;
+  at: string;
 }

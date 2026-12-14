@@ -100,3 +100,11 @@ table.plain .empty { color: var(--fo-muted); text-align: center; padding: 28px; 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+// Botão de ação destrutiva (cancelar OS, inativar colaborador).
+.mat-mdc-unelevated-button.danger-fill:not(:disabled) {
+  --mat-button-filled-container-color: var(--fo-red);
+  --mat-button-filled-label-text-color: #fff;
+  background-color: var(--fo-red);
+  color: #fff;
+}

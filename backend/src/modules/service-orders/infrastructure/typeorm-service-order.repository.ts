@@ -32,6 +32,7 @@ function toDomain(r: ServiceOrderOrmEntity): ServiceOrder {
     checkInDistanceMeters: r.checkInDistanceMeters,
     checkOut: visit(r.checkOutAt, r.checkOutLatitude, r.checkOutLongitude),
     completionNotes: r.completionNotes,
+    completionReceivedBy: r.completionReceivedBy,
     cancellationReason: r.cancellationReason,
     history: [...(r.history ?? [])]
       .sort((a, b) => a.seq - b.seq)
@@ -69,6 +70,7 @@ function toOrm(o: ServiceOrder): Partial<ServiceOrderOrmEntity> {
     checkOutLatitude: o.checkOut?.location?.latitude ?? null,
     checkOutLongitude: o.checkOut?.location?.longitude ?? null,
     completionNotes: o.completionNotes,
+    completionReceivedBy: o.completionReceivedBy,
     cancellationReason: o.cancellationReason,
     createdBy: o.createdBy,
     createdAt: o.createdAt,

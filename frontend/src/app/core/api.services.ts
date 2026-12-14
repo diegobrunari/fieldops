@@ -54,7 +54,7 @@ const ORDER = `id number code title description priority status estimatedMinutes
   collaborator { id name }
   checkIn { at latitude longitude distanceMeters }
   checkOut { at latitude longitude }
-  workedMinutes completionNotes cancellationReason createdAt`;
+  workedMinutes completionNotes completionReceivedBy cancellationReason createdAt`;
 
 const ORDER_DETAIL = `${ORDER} history { id from to at byUser note }`;
 
@@ -124,10 +124,19 @@ export class CollaboratorsApi {
       { id, input: data },
     );
   }
-  setActive(id: string, active: boolean) {
+  reactivate(id: string) {
     return this.gql.request<Collaborator>(
-      `mutation($id: ID!, $active: Boolean!) { setCollaboratorActive(id: $id, active: $active) { ${COLLABORATOR} } }`,
-      { id, active },
+      `mutation($id: ID!) { reactivateCollaborator(id: $id) { ${COLLABORATOR} } }`,
+      { id },
+    );
+  }
+  /** Inativa; se houver OS agendadas, `replacementId` diz quem assume. */
+  deactivate(id: string, replacementId?: string) {
+    return this.gql.request<Collaborator>(
+      `mutation($id: ID!, $replacementId: ID) {
+        deactivateCollaborator(id: $id, replacementId: $replacementId) { ${COLLABORATOR} }
+      }`,
+      { id, replacementId },
     );
   }
   reportMyLocation(latitude: number, longitude: number) {
@@ -205,10 +214,10 @@ export class ServiceOrdersApi {
       { id, coords },
     );
   }
-  complete(id: string, notes: string, coords: Coords) {
+  complete(id: string, notes: string, receivedBy: string, coords: Coords) {
     return this.gql.request<ServiceOrderDetail>(
       `mutation($id: ID!, $input: CompleteInput!) { completeServiceOrder(id: $id, input: $input) { ${ORDER_DETAIL} } }`,
-      { id, input: { notes, ...coords } },
+      { id, input: { notes, receivedBy, ...coords } },
     );
   }
   cancel(id: string, reason: string) {

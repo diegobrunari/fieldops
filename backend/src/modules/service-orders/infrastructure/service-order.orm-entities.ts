@@ -77,6 +77,14 @@ export class ServiceOrderOrmEntity {
 
   @Column({ name: 'completion_notes', type: 'text', nullable: true })
   completionNotes!: string | null;
+
+  @Column({
+    name: 'completion_received_by',
+    type: 'varchar',
+    length: 120,
+    nullable: true,
+  })
+  completionReceivedBy!: string | null;
   @Column({ name: 'cancellation_reason', type: 'text', nullable: true })
   cancellationReason!: string | null;
 

@@ -2,6 +2,7 @@ import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
+import type { Context } from 'graphql-ws';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'node:path';
 import { AppConfig, validateEnv } from './config/env.validation';
@@ -31,6 +32,9 @@ import { SharedModule } from './shared/shared.module';
      * GraphQL code-first: os tipos são classes TypeScript com decorators e o
      * schema é gerado a partir delas (salvo em schema.gql para consulta).
      * Endpoint único: POST /api/graphql. Em GET, abre o GraphiQL para explorar.
+     * Subscriptions (painel ao vivo) usam WebSocket (protocolo graphql-ws) no
+     * mesmo endereço; o token vai em connectionParams.authorization e é posto
+     * num "req" com headers, para o JwtAuthGuard validar igual a uma query.
      */
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
@@ -41,7 +45,25 @@ import { SharedModule } from './shared/shared.module';
       playground: false,
       graphiql: true,
       includeStacktraceInErrorResponses: false,
-      context: ({ req }: { req: unknown }) => ({ req }),
+      subscriptions: {
+        'graphql-ws': {
+          path: '/api/graphql',
+          onConnect: (ctx: Context) => {
+            const extra = ctx.extra as { authorization?: string };
+            const auth = ctx.connectionParams?.authorization;
+            extra.authorization = typeof auth === 'string' ? auth : undefined;
+          },
+        },
+      },
+      context: ({
+        req,
+        extra,
+      }: {
+        req?: unknown;
+        extra?: { authorization?: string };
+      }) => ({
+        req: req ?? { headers: { authorization: extra?.authorization } },
+      }),
     }),
     SharedModule,
     IdentityModule,

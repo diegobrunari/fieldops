@@ -73,6 +73,7 @@ function toView(r: ServiceOrderOrmEntity): ServiceOrderView {
         ? Math.round((r.checkOutAt.getTime() - r.checkInAt.getTime()) / 60_000)
         : null,
     completionNotes: r.completionNotes,
+    completionReceivedBy: r.completionReceivedBy,
     cancellationReason: r.cancellationReason,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),

@@ -4,6 +4,7 @@ import { CustomersModule } from '../customers/customers.module';
 import { WorkforceModule } from '../workforce/workforce.module';
 import { ServiceOrderReadModel } from './application/read-model';
 import {
+  CollaboratorHandover,
   ServiceOrderCommands,
   ServiceOrderQueries,
 } from './application/use-cases';
@@ -35,6 +36,7 @@ import { ServiceOrdersResolver } from './presentation/service-orders.resolver';
     { provide: ServiceOrderReadModel, useClass: TypeOrmServiceOrderReadModel },
     ServiceOrderCommands,
     ServiceOrderQueries,
+    CollaboratorHandover,
   ],
   exports: [ServiceOrderCommands],
 })

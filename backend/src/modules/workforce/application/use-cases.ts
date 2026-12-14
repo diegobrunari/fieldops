@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Clock } from '../../../shared/application/clock';
+import { LiveEvents } from '../../../shared/application/live-events';
 import { mapPage, Paginated } from '../../../shared/application/pagination';
 import {
   ConflictError,
@@ -145,6 +146,7 @@ export class ReportLocationUseCase {
   constructor(
     private readonly collaborators: CollaboratorRepository,
     private readonly clock: Clock,
+    private readonly events: LiveEvents,
   ) {}
 
   async execute(
@@ -165,5 +167,9 @@ export class ReportLocationUseCase {
       this.clock.now(),
     );
     await this.collaborators.save(collaborator);
+    this.events.publish(
+      'LOCATION_UPDATED',
+      `${collaborator.name} enviou a posição`,
+    );
   }
 }

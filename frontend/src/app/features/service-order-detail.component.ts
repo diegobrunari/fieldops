@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -12,6 +13,7 @@ import { Observable } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { CollaboratorsApi, ServiceOrdersApi } from '../core/api.services';
 import { Collaborator, ServiceOrderDetail } from '../core/models';
+import { CompleteOrderDialog } from './complete-order.dialog';
 import {
   currentPosition,
   PriorityFlag,
@@ -20,7 +22,7 @@ import {
   toLocalInput,
 } from '../shared/ui';
 
-type Panel = 'assign' | 'cancel' | 'complete' | null;
+type Panel = 'assign' | 'cancel' | null;
 
 /** Detalhe da OS: dados, ações permitidas pelo status atual e linha do tempo. */
 @Component({
@@ -95,6 +97,10 @@ type Panel = 'assign' | 'cancel' | 'complete' | null;
               <dt>Relato</dt>
               <dd class="pre">{{ o.completionNotes }}</dd>
             }
+            @if (o.completionReceivedBy) {
+              <dt>Acompanhado por</dt>
+              <dd>{{ o.completionReceivedBy }}</dd>
+            }
             @if (o.cancellationReason) {
               <dt>Motivo do cancelamento</dt>
               <dd>{{ o.cancellationReason }}</dd>
@@ -118,7 +124,7 @@ type Panel = 'assign' | 'cancel' | 'complete' | null;
               </button>
             }
             @if (can.complete()) {
-              <button mat-flat-button type="button" (click)="openPanel('complete')">
+              <button mat-flat-button type="button" (click)="openComplete()">
                 Concluir atendimento
               </button>
             }
@@ -152,21 +158,6 @@ type Panel = 'assign' | 'cancel' | 'complete' | null;
                 </mat-form-field>
                 <button mat-flat-button type="submit" [disabled]="!assignTo || busy()">
                   Salvar agendamento
-                </button>
-              </form>
-            }
-            @case ('complete') {
-              <form class="inline col" (ngSubmit)="complete()">
-                <mat-form-field appearance="outline">
-                  <mat-label>O que foi feito</mat-label>
-                  <textarea matInput rows="4" [(ngModel)]="notes" name="notes" required></textarea>
-                </mat-form-field>
-                <button
-                  mat-flat-button
-                  type="submit"
-                  [disabled]="notes.trim().length < 3 || busy()"
-                >
-                  Concluir atendimento
                 </button>
               </form>
             }
@@ -332,6 +323,7 @@ export class ServiceOrderDetailComponent implements OnInit {
   protected readonly auth = inject(AuthService);
   private readonly collaboratorsApi = inject(CollaboratorsApi);
   private readonly snack = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
 
   protected readonly labels = STATUS_LABEL;
   protected readonly order = signal<ServiceOrderDetail | null>(null);
@@ -340,7 +332,6 @@ export class ServiceOrderDetailComponent implements OnInit {
   protected readonly busy = signal(false);
   protected assignTo = '';
   protected assignAt = '';
-  protected notes = '';
   protected reason = '';
 
   /** Regras de exibição espelham a máquina de estados do backend (que é quem valida). */
@@ -351,9 +342,7 @@ export class ServiceOrderDetailComponent implements OnInit {
       () => mgr() || this.order()?.collaborator?.id === this.auth.user()?.collaboratorId,
     );
     return {
-      assign: computed(
-        () => mgr() && (s() === 'OPEN' || s() === 'SCHEDULED' || s() === 'EN_ROUTE'),
-      ),
+      assign: computed(() => mgr() && (s() === 'OPEN' || s() === 'SCHEDULED')),
       startRoute: computed(() => mine() && s() === 'SCHEDULED'),
       checkIn: computed(() => mine() && (s() === 'SCHEDULED' || s() === 'EN_ROUTE')),
       complete: computed(() => mine() && s() === 'IN_PROGRESS'),
@@ -413,9 +402,21 @@ export class ServiceOrderDetailComponent implements OnInit {
     );
   }
 
-  async complete() {
-    const pos = await currentPosition();
-    this.run(this.api.complete(this.order()!.id, this.notes.trim(), pos), 'Atendimento concluído');
+  /** Encerramento em diálogo próprio: registra, revisa o comprovante e confirma. */
+  openComplete() {
+    this.dialog
+      .open(CompleteOrderDialog, {
+        data: this.order()!,
+        width: '560px',
+        maxWidth: '100vw',
+        autoFocus: 'first-tabbable',
+      })
+      .afterClosed()
+      .subscribe((updated?: ServiceOrderDetail) => {
+        if (!updated) return;
+        this.order.set(updated);
+        this.snack.open('Atendimento encerrado', 'Fechar', { duration: 3000 });
+      });
   }
 
   cancel() {

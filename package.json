@@ -1,0 +1,24 @@
+{
+  "name": "fieldops",
+  "private": true,
+  "description": "FieldOps: gestão de equipes em campo (monorepo: backend NestJS + frontend Angular)",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n db,api,web -c yellow,cyan,green \"npm:db\" \"npm:api\" \"npm:web\"",
+    "db": "npm run db:dev -w backend",
+    "api": "npm run start:dev -w backend",
+    "web": "npm start -w frontend",
+    "test": "npm test -w backend && npm test -w frontend -- --watch=false",
+    "lint": "npm run lint -w backend",
+    "build": "npm run build -w backend && npm run build -w frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

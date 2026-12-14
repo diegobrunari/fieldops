@@ -1,18 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import { Clock } from '../../../shared/application/clock';
+import { LiveEvents } from '../../../shared/application/live-events';
 import { Paginated } from '../../../shared/application/pagination';
 import {
   BusinessRuleViolationError,
   EntityNotFoundError,
   ForbiddenActionError,
+  InvalidArgumentError,
 } from '../../../shared/domain/domain-error';
 import { GeoPoint } from '../../../shared/domain/value-objects/geo-point.vo';
 import { CustomerRepository } from '../../customers/domain/customer.repository';
 import { UserRole } from '../../identity/domain/user.entity';
+import {
+  CollaboratorView,
+  SetCollaboratorActiveUseCase,
+} from '../../workforce/application/use-cases';
 import { CollaboratorRepository } from '../../workforce/domain/collaborator.repository';
 import { ServiceOrder } from '../domain/service-order.entity';
 import { ServiceOrderRepository } from '../domain/service-order.repository';
-import { ServiceOrderPriority } from '../domain/service-order-status';
+import {
+  ServiceOrderPriority,
+  ServiceOrderStatus,
+  STATUS_LABEL,
+} from '../domain/service-order-status';
 import {
   DashboardView,
   ServiceOrderDetailView,
@@ -60,7 +70,12 @@ export type OrderAction =
   | { type: 'assign'; collaboratorId: string; scheduledFor: string }
   | { type: 'start-route' }
   | { type: 'check-in'; coords: Coordinates }
-  | { type: 'complete'; notes: string; coords: Coordinates }
+  | {
+      type: 'complete';
+      notes: string;
+      receivedBy: string;
+      coords: Coordinates;
+    }
   | { type: 'cancel'; reason: string };
 
 /**
@@ -75,6 +90,7 @@ export class ServiceOrderCommands {
     private readonly customers: CustomerRepository,
     private readonly collaborators: CollaboratorRepository,
     private readonly clock: Clock,
+    private readonly events: LiveEvents,
   ) {}
 
   async create(
@@ -105,7 +121,12 @@ export class ServiceOrderCommands {
         now,
       );
     }
-    return this.saveAndView(order);
+    const view = await this.saveAndView(order);
+    this.events.publish(
+      'ORDER_CREATED',
+      `${view.code} criada para ${view.customer.name}`,
+    );
+    return view;
   }
 
   async run(id: string, action: OrderAction, actor: Actor) {
@@ -141,14 +162,25 @@ export class ServiceOrderCommands {
       }
       case 'complete':
         ensureCanOperate(order, actor);
-        order.complete(action.notes, toGeo(action.coords), actor.userId, now);
+        order.complete(
+          action.notes,
+          action.receivedBy,
+          toGeo(action.coords),
+          actor.userId,
+          now,
+        );
         break;
       case 'cancel':
         this.ensureManager(actor);
         order.cancel(action.reason, actor.userId, now);
         break;
     }
-    return this.saveAndView(order);
+    const view = await this.saveAndView(order);
+    this.events.publish(
+      'ORDER_UPDATED',
+      `${view.code}: ${STATUS_LABEL[view.status].toLowerCase()}`,
+    );
+    return view;
   }
 
   private ensureManager(actor: Actor) {
@@ -172,6 +204,87 @@ export class ServiceOrderCommands {
   ): Promise<ServiceOrderDetailView> {
     await this.orders.save(order);
     return (await this.readModel.detail(order.id))!;
+  }
+}
+
+/**
+ * Inativar um técnico sem deixar OS órfã: as OS agendadas dele passam para um
+ * substituto; se ele estiver no meio de um atendimento, a inativação espera.
+ */
+@Injectable()
+export class CollaboratorHandover {
+  constructor(
+    private readonly orders: ServiceOrderRepository,
+    private readonly readModel: ServiceOrderReadModel,
+    private readonly collaborators: CollaboratorRepository,
+    private readonly setActive: SetCollaboratorActiveUseCase,
+    private readonly clock: Clock,
+    private readonly events: LiveEvents,
+  ) {}
+
+  async deactivate(
+    id: string,
+    replacementId: string | undefined,
+    actor: Actor,
+  ): Promise<CollaboratorView> {
+    if (actor.role === UserRole.TECHNICIAN) {
+      throw new ForbiddenActionError('Apenas gestores podem fazer isso');
+    }
+    const collaborator = await this.collaborators.findById(id);
+    if (!collaborator) throw new EntityNotFoundError('Colaborador', id);
+
+    const S = ServiceOrderStatus;
+    const pending = (
+      await this.readModel.list({
+        page: 1,
+        pageSize: 100,
+        collaboratorId: id,
+        status: [S.SCHEDULED, S.EN_ROUTE, S.IN_PROGRESS],
+      })
+    ).items;
+    const busy = pending.filter((o) => o.status !== S.SCHEDULED);
+    if (busy.length) {
+      throw new BusinessRuleViolationError(
+        `${collaborator.name} está em atendimento (${busy.map((o) => o.code).join(', ')}). Conclua ou cancele antes de inativar.`,
+      );
+    }
+
+    let replacementName = '';
+    if (pending.length) {
+      if (!replacementId) {
+        throw new BusinessRuleViolationError(
+          `Escolha quem assume as ${pending.length} OS agendadas de ${collaborator.name}`,
+        );
+      }
+      if (replacementId === id) {
+        throw new InvalidArgumentError(
+          'O substituto precisa ser outro técnico',
+        );
+      }
+      const replacement = await this.collaborators.findById(replacementId);
+      if (!replacement)
+        throw new EntityNotFoundError('Colaborador', replacementId);
+      if (!replacement.active) {
+        throw new BusinessRuleViolationError('O substituto está inativo');
+      }
+      replacementName = replacement.name;
+      const now = this.clock.now();
+      for (const item of pending) {
+        const order = await this.orders.findById(item.id);
+        if (!order) continue;
+        order.transferTo(replacementId, actor.userId, now);
+        await this.orders.save(order);
+      }
+    }
+
+    const view = await this.setActive.execute(id, false);
+    this.events.publish(
+      'ORDER_UPDATED',
+      pending.length
+        ? `${collaborator.name} foi inativado; ${pending.length} OS passaram para ${replacementName}`
+        : `${collaborator.name} foi inativado`,
+    );
+    return view;
   }
 }
 

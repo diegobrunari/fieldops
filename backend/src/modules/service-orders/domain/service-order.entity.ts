@@ -44,6 +44,8 @@ export interface ServiceOrderProps {
   checkInDistanceMeters: number | null;
   checkOut: Visit | null;
   completionNotes: string | null;
+  /** Quem acompanhou/recebeu o serviço no cliente (informado no encerramento). */
+  completionReceivedBy: string | null;
   cancellationReason: string | null;
   history: StatusChange[];
   createdBy: string;
@@ -96,6 +98,7 @@ export class ServiceOrder {
       checkInDistanceMeters: null,
       checkOut: null,
       completionNotes: null,
+      completionReceivedBy: null,
       cancellationReason: null,
       history: [],
       createdBy: actorId,
@@ -157,6 +160,9 @@ export class ServiceOrder {
   get completionNotes() {
     return this.props.completionNotes;
   }
+  get completionReceivedBy() {
+    return this.props.completionReceivedBy;
+  }
   get cancellationReason() {
     return this.props.cancellationReason;
   }
@@ -204,6 +210,26 @@ export class ServiceOrder {
     this.props.scheduledFor = scheduledFor;
   }
 
+  /**
+   * Troca o técnico de uma OS agendada (ex.: o técnico foi inativado), mantendo
+   * o horário. OS já em deslocamento/execução não pode trocar de mãos.
+   */
+  transferTo(collaboratorId: string, actorId: string, now: Date): void {
+    Guard.notBlank(collaboratorId, 'Colaborador');
+    if (this.props.status !== ServiceOrderStatus.SCHEDULED) {
+      throw new BusinessRuleViolationError(
+        `Só dá para trocar o técnico de OS agendada (esta está ${STATUS_LABEL[this.props.status].toLowerCase()})`,
+      );
+    }
+    this.transition(
+      ServiceOrderStatus.SCHEDULED,
+      actorId,
+      now,
+      'Técnico substituído',
+    );
+    this.props.collaboratorId = collaboratorId;
+  }
+
   startRoute(actorId: string, now: Date): void {
     this.transition(ServiceOrderStatus.EN_ROUTE, actorId, now, null);
   }
@@ -225,14 +251,21 @@ export class ServiceOrder {
 
   complete(
     notes: string,
+    receivedBy: string,
     location: GeoPoint | null,
     actorId: string,
     now: Date,
   ): void {
     const cleanNotes = Guard.notBlank(notes, 'Relato do atendimento');
+    const cleanReceivedBy = Guard.maxLength(
+      Guard.notBlank(receivedBy, 'Quem acompanhou o atendimento'),
+      120,
+      'Quem acompanhou o atendimento',
+    );
     this.transition(ServiceOrderStatus.COMPLETED, actorId, now, null);
     this.props.checkOut = { at: now, location };
     this.props.completionNotes = cleanNotes;
+    this.props.completionReceivedBy = cleanReceivedBy;
   }
 
   cancel(reason: string, actorId: string, now: Date): void {
